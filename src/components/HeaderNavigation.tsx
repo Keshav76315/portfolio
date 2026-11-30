@@ -146,8 +146,11 @@ export const HeaderNavigation: React.FC<HeaderNavigationProps> = ({
 
         {/* Mobile Top Actions (Visible at top of page on < md) */}
         <div
+          aria-hidden={showFloatingButton || isOpen}
           className={`pointer-events-auto flex md:hidden items-center gap-1.5 transition-opacity duration-300 ${
-            showFloatingButton || isOpen ? "opacity-0 pointer-events-none" : "opacity-100"
+            showFloatingButton || isOpen
+              ? "opacity-0 pointer-events-none invisible"
+              : "opacity-100 visible"
           }`}
         >
           {onToggleHrMode && (
@@ -182,8 +185,11 @@ export const HeaderNavigation: React.FC<HeaderNavigationProps> = ({
 
         {/* Top Header Navigation Links (Fades out when floating button pops in) */}
         <nav
+          aria-hidden={showFloatingButton}
           className={`pointer-events-auto hidden md:flex items-center gap-5 font-mono text-xs font-semibold uppercase tracking-wider transition-opacity duration-300 ${
-            showFloatingButton ? "opacity-0 pointer-events-none" : "opacity-100"
+            showFloatingButton
+              ? "opacity-0 pointer-events-none invisible"
+              : "opacity-100 visible"
           } ${isDark ? "text-[#F4F4F3]" : "text-[#1C1D20]"}`}
         >
           <Magnetic strength={0.25}>

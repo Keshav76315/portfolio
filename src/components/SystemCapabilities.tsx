@@ -219,7 +219,7 @@ export const SystemCapabilities: React.FC<SystemCapabilitiesProps> = ({ onHoverC
                         ))}
                       </div>
 
-                      {domain.benchmarkUrl && (
+                      {isExpanded && domain.benchmarkUrl && (
                         <div>
                           <a
                             href={domain.benchmarkUrl}

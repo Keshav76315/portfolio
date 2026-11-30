@@ -27,8 +27,14 @@ export const ContactForm: React.FC = () => {
       return;
     }
 
+    const submittedDraft = {
+      name,
+      email,
+      company,
+      message,
+    };
+
     setIsSubmitting(true);
-    setSubmitError(false);
     sound.playClick();
 
     const endpoint =
@@ -43,12 +49,12 @@ export const ContactForm: React.FC = () => {
           Accept: "application/json",
         },
         body: JSON.stringify({
-          name: name.trim(),
-          email: email.trim(),
-          company: company.trim() || "Not specified",
+          name: submittedDraft.name.trim(),
+          email: submittedDraft.email.trim(),
+          company: submittedDraft.company.trim() || "Not specified",
           inquiry_type: inquiryType,
-          message: message.trim(),
-          _subject: `[Portfolio] ${inquiryType} — ${name.trim()}`,
+          message: submittedDraft.message.trim(),
+          _subject: `[Portfolio] ${inquiryType} — ${submittedDraft.name.trim()}`,
         }),
       });
 
@@ -56,13 +62,37 @@ export const ContactForm: React.FC = () => {
         throw new Error(`HTTP ${res.status}`);
       }
 
+      let payload: Record<string, unknown> | null = null;
+      try {
+        const raw = await res.text();
+        payload = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+      } catch {
+        payload = null;
+      }
+
+      const isRejectedPayload =
+        payload !== null &&
+        (payload.success === false ||
+          payload.success === "false" ||
+          payload.ok === false ||
+          Boolean(payload.error));
+
+      if (isRejectedPayload) {
+        throw new Error(
+          typeof payload?.message === "string"
+            ? payload.message
+            : "Delivery rejected"
+        );
+      }
+
+      setSubmitError(false);
       sound.playSuccess();
       setSubmitted(true);
       toast.success("Message sent! I'll get back to you shortly.");
-      setName("");
-      setEmail("");
-      setCompany("");
-      setMessage("");
+      setName((prev) => (prev === submittedDraft.name ? "" : prev));
+      setEmail((prev) => (prev === submittedDraft.email ? "" : prev));
+      setCompany((prev) => (prev === submittedDraft.company ? "" : prev));
+      setMessage((prev) => (prev === submittedDraft.message ? "" : prev));
     } catch {
       setSubmitError(true);
       toast.error("Direct delivery failed. You can open your mail app or copy my email below.");
