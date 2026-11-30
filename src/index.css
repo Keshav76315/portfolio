@@ -53,6 +53,7 @@
   html {
     background-color: var(--bg);
     color: var(--text);
+    overflow-x: clip;
     transition: background-color 0.4s ease, color 0.4s ease;
   }
 
@@ -62,7 +63,7 @@
     font-family: var(--sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
+    overflow-x: clip;
     transition: background-color 0.4s ease, color 0.4s ease;
   }
 

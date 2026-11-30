@@ -1,14 +1,20 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
-import { Volume2, VolumeX, Terminal, ArrowUp, Sun, Moon } from "lucide-react";
+import { Volume2, VolumeX, Terminal, ArrowUp, Sun, Moon, Briefcase } from "lucide-react";
 import { sound } from "@/utils/sound";
 import { useTheme } from "@/context/ThemeContext";
 
 interface HUDControlsProps {
   onOpenCLI: () => void;
+  hrMode?: boolean;
+  onToggleHrMode?: () => void;
 }
 
-export const HUDControls: React.FC<HUDControlsProps> = ({ onOpenCLI }) => {
+export const HUDControls: React.FC<HUDControlsProps> = ({
+  onOpenCLI,
+  hrMode = false,
+  onToggleHrMode,
+}) => {
   const [soundActive, setSoundActive] = useState(sound.enabled);
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
@@ -36,7 +42,7 @@ export const HUDControls: React.FC<HUDControlsProps> = ({ onOpenCLI }) => {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 1, duration: 0.5 }}
-      className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 p-1.5 rounded-full shadow-2xl backdrop-blur-md transition-colors duration-400 border ${
+      className={`fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 flex items-center gap-1.5 sm:gap-2 p-1 sm:p-1.5 rounded-full shadow-2xl backdrop-blur-md transition-colors duration-400 border ${
         isDark
           ? "bg-[#18181B]/95 text-[#F4F4F3] border-white/15"
           : "bg-[#111111]/90 text-[#F3F1EC] border-[#383735]"
@@ -54,6 +60,28 @@ export const HUDControls: React.FC<HUDControlsProps> = ({ onOpenCLI }) => {
       >
         {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
       </button>
+
+      {/* HR Mode Quick Brief Toggle */}
+      {onToggleHrMode && (
+        <button
+          type="button"
+          onClick={() => {
+            sound.playClick();
+            onToggleHrMode();
+          }}
+          className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full font-mono text-[11px] font-bold transition-all duration-300 cursor-pointer ${
+            hrMode
+              ? "bg-emerald-500 text-[#0D0D0E]"
+              : isDark
+              ? "bg-[#27272A] hover:bg-[#455CE9] text-white"
+              : "bg-[#1C1B1A] hover:bg-[#455CE9] text-[#F3F1EC]"
+          }`}
+          title={hrMode ? "Exit HR Mode" : "Switch to HR Mode (25s Brief)"}
+        >
+          <Briefcase className="w-3.5 h-3.5" />
+          <span>{hrMode ? "Full" : "HR"}</span>
+        </button>
+      )}
 
       {/* CLI Modal Trigger Button */}
       <button

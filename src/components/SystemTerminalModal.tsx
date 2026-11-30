@@ -71,17 +71,18 @@ export const SystemTerminalModal: React.FC<SystemTerminalModalProps> = ({ isOpen
       case "about":
         outputNode = (
           <p className="text-xs text-[#F3F1EC] leading-relaxed py-1">
-            Keshav Ghai is a Software Engineer &amp; Creative Technologist. BS Data Science at IIT Madras (former Architectural Intern at Studio Eclecea, Apr–Sep 2026). Actively seeking full-time software engineering and applied AI roles. Specializes in Go proxies, local Ollama LLMs, and high-performance full-stack web applications.
+            Keshav Ghai is a Software &amp; Machine Learning Engineer. BS Data Science at IIT Madras (former Architectural Intern at Studio Eclecea, Apr–Sep 2026). Actively seeking full-time software engineering and ML roles. Builds Rust rendering engines, Go proxies with in-process ONNX inference, and end-to-end ML pipelines.
           </p>
         );
         break;
       case "projects":
         outputNode = (
           <div className="space-y-2 text-xs text-[#F3F1EC] py-1">
-            <p>1. <span className="text-[#2457FF] font-bold">TurboSH</span> - High-throughput reverse proxy &amp; OAuth platform in Go.</p>
-            <p>2. <span className="text-[#2457FF] font-bold">LawBuddy</span> - Local Ollama legal research engine with zero cloud egress.</p>
-            <p>3. <span className="text-[#2457FF] font-bold">Green LeafX</span> - Sustainability learning portal with automated YouTube API v3 feeds.</p>
-            <p>4. <span className="text-[#2457FF] font-bold">MedSafe</span> - Medication safety platform with Tesseract OCR &amp; Gemini 2.0.</p>
+            <p>1. <span className="text-[#2457FF] font-bold">Asteria</span> [WIP] - Cross-platform browser rendering engine from scratch in Rust (inspired by Servo &amp; Ladybird).</p>
+            <p>2. <span className="text-[#2457FF] font-bold">TurboSH</span> - High-throughput reverse proxy &amp; OAuth platform in Go.</p>
+            <p>3. <span className="text-[#2457FF] font-bold">LawBuddy</span> - Local Ollama legal research engine with zero cloud egress.</p>
+            <p>4. <span className="text-[#2457FF] font-bold">Green LeafX</span> - Sustainability learning portal with automated YouTube API v3 feeds.</p>
+            <p>5. <span className="text-[#2457FF] font-bold">MedSafe</span> - Medication safety platform with Tesseract OCR &amp; Gemini 2.0.</p>
           </div>
         );
         break;

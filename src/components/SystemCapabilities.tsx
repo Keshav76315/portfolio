@@ -13,6 +13,7 @@ interface DomainData {
   technologies: string[];
   codeSnippet: string;
   metrics: { label: string; value: string }[];
+  benchmarkUrl?: string;
 }
 
 interface SystemCapabilitiesProps {
@@ -33,9 +34,10 @@ router.Use(middleware.AdaptiveRateLimiter(5000))
 router.Use(middleware.ONNXAnomalyDetector("model.onnx"))
 router.Any("/api/v1/*proxy", ProxyHandler)`,
     metrics: [
-      { label: "THROUGHPUT", value: "12,400 req/sec" },
-      { label: "P99 LATENCY", value: "< 4.2 ms" },
+      { label: "ML INFERENCE", value: "< 1 ms (In-Process CGO)" },
+      { label: "BURST BENCHMARK", value: "654.9 req/s @ 500 conc." },
     ],
+    benchmarkUrl: "https://github.com/Keshav76315/turboSH/blob/main/docs/benchmark_report.md",
   },
   {
     id: "ai",
@@ -49,8 +51,8 @@ FROM llama3.2:3b-instruct-q4_K_M
 PARAMETER temperature 0.2
 SYSTEM "Process case precedents using strictly verified Indian legal statutes."`,
     metrics: [
-      { label: "MODEL LATENCY", value: "18.4 tokens/sec" },
-      { label: "DATA PRIVACY", value: "100% Sovereign Local" },
+      { label: "EXECUTION MODE", value: "Local Ollama (Zero Cloud API)" },
+      { label: "DATA PRIVACY", value: "100% On-Device Inference" },
     ],
   },
   {
@@ -68,8 +70,8 @@ services:
     environment:
       - PROMETHEUS_METRICS_ENABLED=true`,
     metrics: [
-      { label: "CONTAINER STATUS", value: "Healthy (0 restart)" },
-      { label: "SCRAPE INTERVAL", value: "15s Prometheus" },
+      { label: "METRICS ENDPOINT", value: "Isolated :9090 /metrics" },
+      { label: "DEPLOYMENT", value: "Multi-Arch Docker (Non-Root)" },
     ],
   },
   {
@@ -102,19 +104,19 @@ export const SystemCapabilities: React.FC<SystemCapabilitiesProps> = ({ onHoverC
   return (
     <section
       id="capabilities"
-      className={`relative py-28 sm:py-36 transition-colors duration-400 overflow-hidden ${
+      className={`relative py-16 sm:py-28 lg:py-36 transition-colors duration-400 overflow-hidden ${
         isDark ? "bg-[#0D0D0E] text-[#F4F4F3]" : "bg-[#1C1D20] text-[#F3F1EC]"
       }`}
     >
-      <div className="max-w-[1400px] mx-auto px-6 sm:px-8 lg:px-16">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-8 lg:px-16">
         
         {/* Section Title */}
-        <div className={`border-b pb-8 mb-16 flex flex-col md:flex-row md:items-end justify-between gap-6 ${isDark ? "border-[#27272A]" : "border-[#383735]"}`}>
+        <div className={`border-b pb-6 sm:pb-8 mb-10 sm:mb-16 flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6 ${isDark ? "border-[#27272A]" : "border-[#383735]"}`}>
           <div>
             <span className="font-mono text-xs text-[#455CE9] uppercase tracking-[0.2em] block mb-3 font-bold">
               04 // SYSTEM DISCIPLINES
             </span>
-            <h2 className="font-sans font-bold text-4xl sm:text-6xl uppercase tracking-tight">
+            <h2 className="font-sans font-bold text-3xl sm:text-5xl lg:text-6xl uppercase tracking-tight">
               Capabilities
             </h2>
           </div>
@@ -148,7 +150,7 @@ export const SystemCapabilities: React.FC<SystemCapabilitiesProps> = ({ onHoverC
                   })
                 }
                 onMouseLeave={() => onHoverCapability?.(null)}
-                className={`group border-t py-8 sm:py-12 transition-colors duration-500 hover:bg-white/[0.03] px-4 -mx-4 rounded-lg ${
+                className={`group border-t py-6 sm:py-12 transition-colors duration-500 hover:bg-white/[0.03] px-3 sm:px-4 -mx-3 sm:-mx-4 rounded-lg ${
                   isDark ? "border-[#27272A]" : "border-[#383735]"
                 }`}
               >
@@ -216,6 +218,21 @@ export const SystemCapabilities: React.FC<SystemCapabilitiesProps> = ({ onHoverC
                           </div>
                         ))}
                       </div>
+
+                      {domain.benchmarkUrl && (
+                        <div>
+                          <a
+                            href={domain.benchmarkUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1.5 font-mono text-xs text-[#455CE9] hover:underline font-semibold"
+                          >
+                            <span>View Benchmark Report</span>
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                          </a>
+                        </div>
+                      )}
 
                       {/* Tech Chips */}
                       <div className="space-y-2 pt-2">

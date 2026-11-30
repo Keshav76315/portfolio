@@ -1,6 +1,7 @@
 import { motion, useScroll, useInView, useSpring, Variants } from "framer-motion";
 import { useRef, useEffect, useState } from "react";
-import { Github, ArrowRight, ArrowUpRight, FileText } from "lucide-react";
+import { Github, ArrowRight, ArrowUpRight, FileText, Copy, Check, Users } from "lucide-react";
+import { toast } from "sonner";
 import HeroDeckScene from "@/components/HeroDeckScene";
 import SystemCapabilities from "@/components/SystemCapabilities";
 import SystemTerminalModal from "@/components/SystemTerminalModal";
@@ -10,6 +11,8 @@ import Magnetic from "@/components/Magnetic";
 import CurveTransition from "@/components/CurveTransition";
 import CursorProjectPreview, { ProjectPreviewData } from "@/components/CursorProjectPreview";
 import HeaderNavigation from "@/components/HeaderNavigation";
+import ContactForm from "@/components/ContactForm";
+import HRModeView from "@/components/HRModeView";
 import { sound } from "@/utils/sound";
 import { useTheme } from "@/context/ThemeContext";
 
@@ -44,46 +47,69 @@ const slideUpStagger: Variants = {
 // ─────────────────────────────────────
 // DATA SETS
 // ─────────────────────────────────────
-const primaryProjects = [
+interface PrimaryProject {
+  index: number;
+  title: string;
+  category: string;
+  status: string;
+  techStack: string[];
+  description: string;
+  githubUrl: string;
+  collaboration?: string;
+  contributions?: string[];
+}
+
+const primaryProjects: PrimaryProject[] = [
   {
     index: 0,
+    title: "Asteria",
+    category: "Browser Rendering Engine",
+    status: "Work In Progress",
+    techStack: ["Rust", "wgpu", "winit", "HTML/CSS Engine", "GPU Rendering"],
+    description: "Modular, cross-platform browser rendering engine written from scratch in Rust and inspired by Servo and Ladybird. Implements custom HTML parsing, DOM arena, CSS cascade, layout, painting, and wgpu-backed GPU rendering with zero third-party browser engine dependencies.",
+    githubUrl: "https://github.com/anzalkabeer/Asteria",
+    collaboration: "Co-built with Anzal Kabeer",
+    contributions: [
+      "GPU Rendering & Buffer Pool (wgpu): Built retained GeometryBufferPool to eliminate per-frame VRAM allocation churn and wired real PNG/JPEG RGBA8 image decoding into the compositor pipeline.",
+      "CSS & Layout Engine: Implemented CSS variable resolution, grid and advanced layout enhancements, table layout context, and visual rendering fixes.",
+      "Networking Safety & Servo Audits: Enforced RFC 9110 URL fragment stripping, 100 MB bounded HTTP streaming ceilings, and Servo-benchmarked architecture specs.",
+    ],
+  },
+  {
+    index: 1,
     title: "Guidon's Eye",
     category: "Desktop HUD & Automation",
     status: "Prototype",
     techStack: ["React 18", "Electron", "TypeScript", "Tailwind CSS"],
     description: "Custom desktop HUD and productivity widget suite for tracking system performance and streamlining daily developer workflows.",
     githubUrl: "https://github.com/Keshav76315/guidons-eye",
-    image: "/projects/guidons_eye.png",
   },
   {
-    index: 1,
+    index: 2,
     title: "turboSH",
     category: "Security & Middleware",
     status: "Complete",
     techStack: ["Go (Golang)", "Gin", "ONNX Runtime", "Docker"],
     description: "Go-based reverse proxy and security agent featuring shell command parsing, ONNX anomaly detection model integration, and rate-limiting.",
     githubUrl: "https://github.com/Keshav76315/turboSH",
-    image: "/projects/turbosh.png",
-  },
-  {
-    index: 2,
-    title: "LawBuddy AI",
-    category: "Legal Assistant & Local LLM",
-    status: "Complete",
-    techStack: ["Ollama", "Python", "FastAPI", "React", "TypeScript"],
-    description: "Legal query assistant utilizing local LLMs (via Ollama) to parse case documents and assist with legal research while keeping data private on-device.",
-    githubUrl: "https://github.com/Keshav76315/LawBuddy",
-    image: "/projects/lawbuddy.png",
   },
   {
     index: 3,
+    title: "LawBuddy AI",
+    category: "Legal Assistant & Local LLM",
+    status: "Complete",
+    techStack: ["Ollama", "Node.js", "Express.js", "JavaScript", "Local JSON DB"],
+    description: "Legal query assistant utilizing local LLMs (via Ollama) to parse case documents and assist with legal research while keeping data private on-device.",
+    githubUrl: "https://github.com/Keshav76315/LawBuddy",
+  },
+  {
+    index: 4,
     title: "Recommendation Engine",
     category: "Machine Learning",
     status: "Complete",
     techStack: ["Python", "Scikit-Learn", "FastAPI", "PostgreSQL"],
     description: "Machine learning recommendation system implementing collaborative and content-based filtering algorithms with FastAPI endpoint serving.",
     githubUrl: "https://github.com/Keshav76315/recommendation-engine",
-    image: "/projects/recommendation_engine.png",
   },
 ];
 
@@ -126,14 +152,6 @@ const secondaryProjects = [
 
 const experiences = [
   {
-    role: "Software Engineer / Applied AI Builder",
-    company: "Open for Opportunities",
-    period: "Present",
-    isActive: true,
-    description: "Actively seeking full-time software engineering and AI systems roles. Available for immediate onboarding across high-throughput backends, machine learning pipelines, and full-stack applications.",
-    scope: ["Backend Systems", "Applied ML", "Full-Stack Web", "Available Immediately"],
-  },
-  {
     role: "Architectural Intern",
     company: "Studio Eclecea",
     period: "Apr 2026 – Sep 2026",
@@ -152,7 +170,7 @@ const experiences = [
   {
     role: "Applied ML Trainee",
     company: "Unified Mentor",
-    period: "2025",
+    period: "Mar 2026 – Jun 2026",
     isActive: false,
     description: "Intensive training program covering supervised/unsupervised learning, model evaluation metrics, and real-world dataset analysis.",
     scope: ["Scikit-learn", "Pandas", "Model Evaluation"],
@@ -253,8 +271,70 @@ const SectionReveal = ({ children, delay = 0 }: { children: React.ReactNode; del
 // ─────────────────────────────────────
 export const Index = () => {
   const [cliOpen, setCliOpen] = useState(false);
+  const [hrMode, setHrMode] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get("mode") === "hr" || params.get("hr") === "1";
+  });
+  const [copiedField, setCopiedField] = useState<"email" | "phone" | null>(null);
   const { theme } = useTheme();
   const isDark = theme === "dark";
+
+  const syncHrUrl = (nextHr: boolean) => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (nextHr) {
+      url.searchParams.set("mode", "hr");
+    } else {
+      url.searchParams.delete("mode");
+      url.searchParams.delete("hr");
+    }
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+  };
+
+  const toggleHrMode = () => {
+    setHrMode((prev) => {
+      const next = !prev;
+      syncHrUrl(next);
+      return next;
+    });
+    window.scrollTo({ top: 0 });
+  };
+
+  const navigateFromHrMode = (href: string) => {
+    setHrMode(false);
+    syncHrUrl(false);
+    if (href === "#hero") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    setTimeout(() => {
+      const target = document.querySelector(href);
+      target?.scrollIntoView({ behavior: "smooth" });
+    }, 60);
+  };
+
+  const jumpToContactFromHr = () => {
+    setHrMode(false);
+    syncHrUrl(false);
+    setTimeout(() => {
+      const formEl = document.getElementById("contact-form");
+      formEl?.scrollIntoView({ behavior: "smooth" });
+      setTimeout(() => document.getElementById("contact-name")?.focus(), 450);
+    }, 60);
+  };
+
+  const handleCopy = async (value: string, field: "email" | "phone", label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      sound.playSuccess();
+      setCopiedField(field);
+      toast.success(`${label} copied to clipboard!`);
+      setTimeout(() => setCopiedField((prev) => (prev === field ? null : prev)), 2000);
+    } catch {
+      toast.error(`Unable to copy ${label.toLowerCase()}.`);
+    }
+  };
 
   // Shortcut key listener for CLI ~ button
   useEffect(() => {
@@ -286,7 +366,7 @@ export const Index = () => {
 
   return (
     <div
-      className={`min-h-screen font-sans relative transition-colors duration-400 ${
+      className={`min-h-screen font-sans relative overflow-x-clip transition-colors duration-400 ${
         isDark ? "bg-[#141416] text-[#F4F4F3]" : "bg-[#F4F4F3] text-[#1C1D20]"
       }`}
     >
@@ -296,14 +376,26 @@ export const Index = () => {
         style={{ scaleX }}
       />
 
-      <HeaderNavigation />
-      <CursorProjectPreview activeProject={activePreview} />
-      <SectionSpineNavigation />
+      <HeaderNavigation
+        hrMode={hrMode}
+        onToggleHrMode={toggleHrMode}
+        onNavigateSection={navigateFromHrMode}
+      />
 
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      {/* DENNIS SNELLENBERG HERO CANVAS                                 */}
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      <HeroDeckScene />
+      {hrMode ? (
+        <HRModeView
+          onExitHrMode={toggleHrMode}
+          onJumpToContact={jumpToContactFromHr}
+        />
+      ) : (
+        <>
+          <CursorProjectPreview activeProject={activePreview} />
+          <SectionSpineNavigation />
+
+          {/* ═══════════════════════════════════════════════════════════════ */}
+          {/* DENNIS SNELLENBERG HERO CANVAS                                 */}
+          {/* ═══════════════════════════════════════════════════════════════ */}
+          <HeroDeckScene />
 
 
       {/* ═══════════════════════════════════════════════════════════════ */}
@@ -311,20 +403,20 @@ export const Index = () => {
       {/* ═══════════════════════════════════════════════════════════════ */}
       <section
         id="about"
-        className={`relative py-28 sm:py-36 border-t transition-colors duration-400 ${
+        className={`relative py-16 sm:py-28 lg:py-36 border-t transition-colors duration-400 ${
           isDark ? "bg-[#141416] text-[#F4F4F3] border-[#27272A]" : "bg-[#F4F4F3] text-[#1C1D20] border-[#E3E3E3]"
         }`}
       >
-        <div className="max-w-[1400px] mx-auto px-6 sm:px-8 lg:px-16">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-8 lg:px-16">
           
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
             
             {/* Editorial Paragraph */}
             <div className="lg:col-span-8 space-y-8">
               <RevealText className={`font-sans font-light text-2xl sm:text-4xl lg:text-[2.75rem] leading-[1.35] ${
                 isDark ? "text-[#F4F4F3]" : "text-[#1C1D20]"
               }`}>
-                Helping brands and technical teams build zero-bloat digital infrastructure. Full-stack developer and AI system builder with real-world experience across high-throughput Go backends, sovereign local LLMs, and CAD drafting.
+                Helping brands and technical teams build zero-bloat digital infrastructure. Full-stack and machine learning engineer with hands-on experience across Rust rendering engines, high-throughput Go backends, and end-to-end ML pipelines (Scikit-learn, TensorFlow, ONNX).
               </RevealText>
               
               <p className={`font-sans text-sm max-w-xl leading-relaxed ${
@@ -332,31 +424,60 @@ export const Index = () => {
               }`}>
                 The combination of my passion for software engineering, applied machine learning, and architectural spatial discipline positions me in a unique place in the digital development world.
               </p>
+
+              <div className={`inline-flex flex-wrap items-center gap-2.5 px-4 py-2.5 rounded-lg border font-mono text-xs ${
+                isDark ? "bg-[#1F1F23] border-[#27272A] text-[#F4F4F3]" : "bg-white border-[#E3E3E3] text-[#1C1D20]"
+              }`}>
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                <span className="font-bold text-[#455CE9] uppercase tracking-wider">Target Roles:</span>
+                <span>Backend / Full-Stack &amp; Machine Learning Engineer — Open to Remote &amp; Relocation (India / Global)</span>
+              </div>
             </div>
 
-            {/* Floating Circular Magnetic Buttons ("About me" & "Resume (PDF)") */}
-            <div className="lg:col-span-4 flex flex-wrap items-center justify-start lg:justify-end gap-4">
-              <Magnetic strength={0.4}>
-                <a
-                  href="#contact"
-                  className={`w-28 h-28 sm:w-36 sm:h-36 rounded-full font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center shadow-2xl hover:bg-[#455CE9] transition-colors duration-300 border group cursor-pointer ${
-                    isDark ? "bg-[#27272A] text-white border-white/10" : "bg-[#1C1D20] text-white border-white/10"
-                  }`}
-                >
-                  <span className="group-hover:scale-110 transition-transform">About me</span>
-                </a>
-              </Magnetic>
+            {/* Portrait Card & Floating Circular Magnetic Buttons ("About me" & "Resume (PDF)") */}
+            <div className="lg:col-span-4 flex flex-col items-start lg:items-end gap-6">
+              <div className={`w-[196px] rounded-2xl overflow-hidden border shadow-xl transition-colors duration-400 ${
+                isDark ? "bg-[#1C1D21] border-white/10" : "bg-[#E9E7E0] border-black/10"
+              }`}>
+                <div className="h-[245px] overflow-hidden flex items-end justify-center">
+                  <img
+                    src="/keshav-portrait.png"
+                    alt="Keshav Ghai portrait"
+                    className="w-full h-full object-contain object-bottom scale-[1.2] origin-bottom"
+                    loading="lazy"
+                  />
+                </div>
+                <div className={`px-3.5 py-2 border-t flex items-center justify-between font-mono text-[10px] uppercase tracking-wider ${
+                  isDark ? "border-white/10 text-[#A1A1AA] bg-[#161619]" : "border-black/10 text-[#1C1D20]/70 bg-white/70"
+                }`}>
+                  <span className="font-bold text-[#455CE9]">Keshav Ghai</span>
+                  <span>Punjab, IN</span>
+                </div>
+              </div>
 
-              <Magnetic strength={0.4}>
-                <a
-                  href="/resume_f.pdf"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-[#455CE9] text-white font-mono text-xs font-bold uppercase tracking-wider flex flex-col items-center justify-center shadow-2xl hover:scale-105 transition-transform duration-300 border border-white/20 group cursor-pointer text-center p-2"
-                >
-                  <span className="group-hover:scale-110 transition-transform">Resume ↗</span>
-                </a>
-              </Magnetic>
+              <div className="flex flex-wrap items-center justify-start lg:justify-end gap-4">
+                <Magnetic strength={0.4}>
+                  <a
+                    href="#contact"
+                    className={`w-28 h-28 sm:w-36 sm:h-36 rounded-full font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center shadow-2xl hover:bg-[#455CE9] transition-colors duration-300 border group cursor-pointer ${
+                      isDark ? "bg-[#27272A] text-white border-white/10" : "bg-[#1C1D20] text-white border-white/10"
+                    }`}
+                  >
+                    <span className="group-hover:scale-110 transition-transform">About me</span>
+                  </a>
+                </Magnetic>
+
+                <Magnetic strength={0.4}>
+                  <a
+                    href="/resume_f.pdf"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-[#455CE9] text-white font-mono text-xs font-bold uppercase tracking-wider flex flex-col items-center justify-center shadow-2xl hover:scale-105 transition-transform duration-300 border border-white/20 group cursor-pointer text-center p-2"
+                  >
+                    <span className="group-hover:scale-110 transition-transform">Resume ↗</span>
+                  </a>
+                </Magnetic>
+              </div>
             </div>
 
           </div>
@@ -370,14 +491,14 @@ export const Index = () => {
       {/* ═══════════════════════════════════════════════════════════════ */}
       <section
         id="work"
-        className={`relative py-28 sm:py-36 border-t transition-colors duration-400 ${
+        className={`relative py-16 sm:py-28 lg:py-36 border-t transition-colors duration-400 ${
           isDark ? "bg-[#141416] text-[#F4F4F3] border-[#27272A]" : "bg-[#F4F4F3] text-[#1C1D20] border-[#E3E3E3]"
         }`}
       >
-        <div className="max-w-[1400px] mx-auto px-6 sm:px-8 lg:px-16">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-8 lg:px-16">
           
           {/* Section Header */}
-          <div className={`flex flex-col sm:flex-row sm:items-end justify-between mb-16 border-b pb-8 ${
+          <div className={`flex flex-col sm:flex-row sm:items-end justify-between mb-10 sm:mb-16 border-b pb-6 sm:pb-8 ${
             isDark ? "border-[#27272A]" : "border-[#E3E3E3]"
           }`}>
             <SectionReveal>
@@ -432,12 +553,12 @@ export const Index = () => {
       {/* ═══════════════════════════════════════════════════════════════ */}
       <section
         id="experiments"
-        className={`relative py-28 sm:py-36 border-t transition-colors duration-400 ${
+        className={`relative py-16 sm:py-28 lg:py-36 border-t transition-colors duration-400 ${
           isDark ? "bg-[#141416] text-[#F4F4F3] border-[#27272A]" : "bg-[#F4F4F3] text-[#1C1D20] border-[#E3E3E3]"
         }`}
       >
-        <div className="max-w-[1400px] mx-auto px-6 sm:px-8 lg:px-16">
-          <div className={`flex flex-col sm:flex-row sm:items-end justify-between mb-16 border-b pb-8 ${
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-8 lg:px-16">
+          <div className={`flex flex-col sm:flex-row sm:items-end justify-between mb-10 sm:mb-16 border-b pb-6 sm:pb-8 ${
             isDark ? "border-[#27272A]" : "border-[#E3E3E3]"
           }`}>
             <SectionReveal>
@@ -540,19 +661,29 @@ export const Index = () => {
       {/* ═══════════════════════════════════════════════════════════════ */}
       <section
         id="experience"
-        className={`relative py-28 sm:py-36 border-t transition-colors duration-400 ${
+        className={`relative py-16 sm:py-28 lg:py-36 border-t transition-colors duration-400 ${
           isDark ? "bg-[#141416] text-[#F4F4F3] border-[#27272A]" : "bg-[#F4F4F3] text-[#1C1D20] border-[#E3E3E3]"
         }`}
       >
-        <div className="max-w-[1400px] mx-auto px-6 sm:px-8 lg:px-16">
-          <SectionReveal>
-            <span className="font-mono text-xs text-[#455CE9] uppercase tracking-[0.2em] block mb-3 font-bold">
-              06 // TRACK RECORD
-            </span>
-            <h2 className="font-sans font-bold text-4xl sm:text-6xl uppercase tracking-tight mb-16">
-              Experience
-            </h2>
-          </SectionReveal>
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-8 lg:px-16">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 sm:mb-16 gap-4">
+            <SectionReveal>
+              <span className="font-mono text-xs text-[#455CE9] uppercase tracking-[0.2em] block mb-3 font-bold">
+                06 // TRACK RECORD
+              </span>
+              <h2 className="font-sans font-bold text-4xl sm:text-6xl uppercase tracking-tight">
+                Experience
+              </h2>
+            </SectionReveal>
+            <SectionReveal delay={0.15}>
+              <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 font-mono text-xs">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-emerald-500 font-bold uppercase tracking-wider">
+                  Actively Seeking Full-Time SWE &amp; ML Roles
+                </span>
+              </div>
+            </SectionReveal>
+          </div>
 
           <motion.div
             className="space-y-0"
@@ -570,7 +701,7 @@ export const Index = () => {
                 transition={{ duration: 0.3 }}
                 onMouseEnter={() => setActivePreview({ title: exp.company, label: "Details" })}
                 onMouseLeave={() => setActivePreview(null)}
-                className={`group py-10 sm:py-14 border-t transition-colors duration-500 px-4 -mx-4 rounded-lg ${
+                className={`group py-8 sm:py-14 border-t transition-colors duration-500 px-2 sm:px-4 -mx-2 sm:-mx-4 rounded-lg ${
                   isDark ? "border-[#27272A] hover:bg-[#1F1F23]" : "border-[#E3E3E3] hover:bg-white/60"
                 }`}
                 variants={slideUpChild}
@@ -623,18 +754,18 @@ export const Index = () => {
       {/* ═══════════════════════════════════════════════════════════════ */}
       <section
         id="certifications"
-        className={`relative py-28 sm:py-36 border-t transition-colors duration-400 ${
+        className={`relative py-16 sm:py-28 lg:py-36 border-t transition-colors duration-400 ${
           isDark ? "bg-[#141416] text-[#F4F4F3] border-[#27272A]" : "bg-[#F4F4F3] text-[#1C1D20] border-[#E3E3E3]"
         }`}
       >
-        <div className="max-w-[1400px] mx-auto px-6 sm:px-8 lg:px-16">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-8 lg:px-16">
           <SectionReveal>
             <span className="font-mono text-xs text-[#455CE9] uppercase tracking-[0.2em] block mb-3 font-bold">
               07 // CREDENTIALS
             </span>
-            <h2 className="font-sans font-bold text-4xl sm:text-6xl uppercase tracking-tight mb-16">
-              Certifications
-            </h2>
+              <h2 className="font-sans font-bold text-3xl sm:text-5xl lg:text-6xl uppercase tracking-tight mb-10 sm:mb-16">
+                Certifications
+              </h2>
           </SectionReveal>
 
           <motion.div
@@ -686,11 +817,11 @@ export const Index = () => {
 
       <section
         id="contact"
-        className={`relative py-28 sm:py-36 text-[#F3F1EC] transition-colors duration-400 overflow-hidden ${
+        className={`relative py-16 sm:py-28 lg:py-36 text-[#F3F1EC] transition-colors duration-400 overflow-hidden ${
           isDark ? "bg-[#0D0D0E]" : "bg-[#1C1D20]"
         }`}
       >
-        <div className="max-w-[1400px] mx-auto px-6 sm:px-8 lg:px-16 relative z-10 space-y-16">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-8 lg:px-16 relative z-10 space-y-12 sm:space-y-16">
           
           {/* Availability Status Telemetry Pill */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-8 font-mono text-xs text-[#AAA8A1]">
@@ -702,7 +833,7 @@ export const Index = () => {
           </div>
 
           {/* Header & Oversized Headline */}
-          <div className="space-y-8 border-b border-[#383735] pb-16">
+          <div className="space-y-6 sm:space-y-8 border-b border-[#383735] pb-10 sm:pb-16">
             <div>
               <span className="font-sans font-bold text-3xl sm:text-5xl uppercase tracking-tight text-[#F3F1EC]">
                 Let's work
@@ -717,8 +848,11 @@ export const Index = () => {
               {/* Floating Magnetic Blue Circle Button (Dennis Snellenberg Signature) */}
               <Magnetic strength={0.4}>
                 <a
-                  href="mailto:ghaikeshav55@gmail.com"
-                  className="w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-[#455CE9] text-white flex flex-col items-center justify-center font-mono text-sm font-bold uppercase tracking-wider shadow-[0_20px_60px_rgba(69,92,233,0.5)] hover:scale-110 transition-transform duration-300 border border-white/20 group cursor-pointer"
+                  href="#contact-form"
+                  onClick={() => {
+                    setTimeout(() => document.getElementById("contact-name")?.focus(), 400);
+                  }}
+                  className="w-32 h-32 sm:w-44 sm:h-44 rounded-full bg-[#455CE9] text-white flex flex-col items-center justify-center font-mono text-xs sm:text-sm font-bold uppercase tracking-wider shadow-[0_20px_60px_rgba(69,92,233,0.5)] hover:scale-110 transition-transform duration-300 border border-white/20 group cursor-pointer"
                 >
                   <span className="group-hover:scale-110 transition-transform">Get in touch</span>
                 </a>
@@ -726,8 +860,8 @@ export const Index = () => {
             </div>
           </div>
 
-          {/* Direct Communication Grid */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-8 pt-4 font-mono text-xs text-[#AAA8A1]">
+          {/* Direct Communication Grid with Copy-to-Clipboard */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-8 pt-2 font-mono text-xs text-[#AAA8A1]">
             <div className="flex flex-wrap gap-4 items-center">
               <Magnetic strength={0.25}>
                 <a
@@ -742,21 +876,51 @@ export const Index = () => {
               </Magnetic>
 
               <Magnetic strength={0.25}>
-                <a
-                  href="mailto:ghaikeshav55@gmail.com"
-                  className="bg-[#262626] text-[#F3F1EC] px-6 py-3.5 rounded-full border border-white/10 hover:border-[#455CE9] transition-colors inline-block font-semibold"
-                >
-                  ghaikeshav55@gmail.com
-                </a>
+                <div className="bg-[#262626] text-[#F3F1EC] pl-5 pr-2 py-2 rounded-full border border-white/10 hover:border-[#455CE9] transition-colors inline-flex items-center gap-3 font-semibold">
+                  <a
+                    href="mailto:ghaikeshav55@gmail.com"
+                    className="hover:text-white transition-colors"
+                  >
+                    ghaikeshav55@gmail.com
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy("ghaikeshav55@gmail.com", "email", "Email")}
+                    className="p-2 rounded-full bg-white/5 hover:bg-[#455CE9] text-white/80 hover:text-white transition-colors cursor-pointer"
+                    aria-label="Copy email address"
+                    title="Copy email address"
+                  >
+                    {copiedField === "email" ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
               </Magnetic>
 
               <Magnetic strength={0.25}>
-                <a
-                  href="tel:+917657805107"
-                  className="bg-[#262626] text-[#F3F1EC] px-6 py-3.5 rounded-full border border-white/10 hover:border-[#455CE9] transition-colors inline-block font-semibold"
-                >
-                  +91 76578 05107
-                </a>
+                <div className="bg-[#262626] text-[#F3F1EC] pl-5 pr-2 py-2 rounded-full border border-white/10 hover:border-[#455CE9] transition-colors inline-flex items-center gap-3 font-semibold">
+                  <a
+                    href="tel:+917657805107"
+                    className="hover:text-white transition-colors"
+                  >
+                    +91 76578 05107
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy("+91 76578 05107", "phone", "Phone number")}
+                    className="p-2 rounded-full bg-white/5 hover:bg-[#455CE9] text-white/80 hover:text-white transition-colors cursor-pointer"
+                    aria-label="Copy phone number"
+                    title="Copy phone number"
+                  >
+                    {copiedField === "phone" ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
               </Magnetic>
             </div>
 
@@ -770,6 +934,9 @@ export const Index = () => {
             </div>
           </div>
 
+          {/* Inline Contact Form */}
+          <ContactForm />
+
         </div>
       </section>
 
@@ -780,14 +947,20 @@ export const Index = () => {
       <footer className={`border-t transition-colors duration-400 ${
         isDark ? "bg-[#09090B] text-[#71717A] border-[#27272A]" : "bg-[#111111] text-[#5F5D58] border-[#383735]"
       }`}>
-        <div className="max-w-[1400px] mx-auto px-6 sm:px-8 lg:px-16 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-8 lg:px-16 pt-8 pb-24 sm:py-8 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 font-mono text-xs text-center sm:text-left">
           <span>© {new Date().getFullYear()} Keshav Ghai</span>
           <span className="text-[11px]">Designed &amp; Engineered in Punjab, India</span>
         </div>
       </footer>
+        </>
+      )}
 
       {/* Floating Interactive HUD Controls */}
-      <HUDControls onOpenCLI={() => setCliOpen(true)} />
+      <HUDControls
+        onOpenCLI={() => setCliOpen(true)}
+        hrMode={hrMode}
+        onToggleHrMode={toggleHrMode}
+      />
 
       {/* Interactive System CLI Terminal Drawer */}
       <SystemTerminalModal isOpen={cliOpen} onClose={() => setCliOpen(false)} />
@@ -804,20 +977,20 @@ const ProjectItem = ({
   idx,
   isHovered,
 }: {
-  project: typeof primaryProjects[0];
+  project: PrimaryProject;
   idx: number;
   isHovered: boolean;
 }) => {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: "-100px" });
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(project.index === 0);
   const { theme } = useTheme();
   const isDark = theme === "dark";
 
   return (
     <motion.article
       ref={ref}
-      className={`group border-t py-12 sm:py-16 lg:py-20 cursor-none transition-colors duration-400 ${
+      className={`group border-t py-8 sm:py-16 lg:py-20 cursor-pointer md:cursor-none transition-colors duration-400 ${
         isDark ? "border-[#27272A]" : "border-[#E3E3E3]"
       }`}
       onClick={() => setIsExpanded(!isExpanded)}
@@ -826,19 +999,19 @@ const ProjectItem = ({
       transition={{ duration: 0.8, delay: idx * 0.1 }}
     >
       {/* Collapsed View: Title Row */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 lg:gap-8">
-        <div className="flex items-baseline gap-4 sm:gap-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 lg:gap-8">
+        <div className="flex items-baseline gap-3 sm:gap-6">
           <span className={`font-mono text-xs tabular-nums font-semibold ${isDark ? "text-white/40" : "text-[#1C1D20]/40"}`}>
             {(project.index + 1).toString().padStart(2, "0")}
           </span>
-          <h3 className={`font-sans font-bold text-3xl sm:text-5xl lg:text-6xl tracking-tight transition-colors duration-500 leading-[1.05] ${
+          <h3 className={`font-sans font-bold text-2xl sm:text-5xl lg:text-6xl tracking-tight transition-colors duration-500 leading-[1.05] ${
             isHovered ? "text-[#455CE9]" : isDark ? "text-[#F4F4F3]" : "text-[#1C1D20]"
           }`}>
             {project.title}
           </h3>
         </div>
 
-        <div className="flex items-center gap-6 lg:gap-8 pl-8 sm:pl-14 lg:pl-0">
+        <div className="flex items-center gap-3 sm:gap-6 lg:gap-8 pl-0 sm:pl-14 lg:pl-0">
           <span className={`font-mono text-xs uppercase tracking-wider font-semibold ${isDark ? "text-[#A1A1AA]" : "text-[#1C1D20]/70"}`}>
             {project.category}
           </span>
@@ -849,7 +1022,7 @@ const ProjectItem = ({
           <motion.div
             animate={{ rotate: isExpanded ? 45 : 0 }}
             transition={{ duration: 0.3 }}
-            className={`w-10 h-10 rounded-full border flex items-center justify-center transition-all duration-300 ml-auto lg:ml-0 shrink-0 ${
+            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full border flex items-center justify-center transition-all duration-300 ml-auto lg:ml-0 shrink-0 ${
               isHovered
                 ? "border-[#455CE9] bg-[#455CE9]"
                 : isDark
@@ -872,29 +1045,50 @@ const ProjectItem = ({
         transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
         className="overflow-hidden"
       >
-        <div className={`pt-8 sm:pt-10 pl-8 sm:pl-14 grid grid-cols-1 lg:grid-cols-12 gap-8 border-t mt-8 ${
+        <div className={`pt-6 sm:pt-10 pl-0 sm:pl-14 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 border-t mt-6 sm:mt-8 ${
           isDark ? "border-[#27272A]" : "border-[#E3E3E3]"
         }`}>
-          {/* Project Screenshot Mockup if available */}
-          {project.image && (
-            <div className="lg:col-span-12 rounded-xl overflow-hidden border border-white/10 shadow-2xl bg-black/20">
-              <img
-                src={project.image}
-                alt={`${project.title} Preview`}
-                className="w-full max-h-[460px] object-cover object-top hover:scale-[1.01] transition-transform duration-500"
-                loading="lazy"
-              />
-            </div>
-          )}
+          {/* Description, Collaboration & Contributions */}
+          <div className="lg:col-span-7 space-y-5">
+            {project.collaboration && (
+              <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border font-mono text-[11px] font-semibold ${
+                isDark ? "bg-[#1F1F23] border-white/10 text-[#F4F4F3]" : "bg-white border-[#E3E3E3] text-[#1C1D20]"
+              }`}>
+                <Users className="w-3.5 h-3.5 text-[#455CE9]" />
+                <span>{project.collaboration}</span>
+              </div>
+            )}
 
-          {/* Description & Status */}
-          <div className="lg:col-span-7 space-y-4">
             <p className={`font-sans text-base sm:text-lg leading-relaxed ${
               isDark ? "text-[#F4F4F3]" : "text-[#1C1D20]"
             }`}>
               {project.description}
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-2">
+
+            {project.contributions && project.contributions.length > 0 && (
+              <div className={`p-4 sm:p-5 rounded-lg border space-y-2.5 ${
+                isDark ? "bg-[#1A1A1E] border-[#27272A]" : "bg-white/80 border-[#E3E3E3]"
+              }`}>
+                <span className="font-mono text-[10px] uppercase font-bold tracking-wider text-[#455CE9] block">
+                  // MY CONTRIBUTIONS &amp; FOCUS AREAS
+                </span>
+                <ul className="space-y-2">
+                  {project.contributions.map((item) => (
+                    <li
+                      key={item}
+                      className={`font-sans text-xs sm:text-sm leading-relaxed flex items-start gap-2.5 ${
+                        isDark ? "text-[#A1A1AA]" : "text-[#1C1D20]/80"
+                      }`}
+                    >
+                      <span className="text-[#455CE9] font-mono mt-0.5 shrink-0">→</span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <span className="font-mono text-xs uppercase text-[#455CE9] font-bold tracking-wider">
                 Status: {project.status}
               </span>

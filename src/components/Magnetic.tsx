@@ -11,6 +11,9 @@ export const Magnetic: React.FC<MagneticProps> = ({ children, strength = 0.35 })
   const [position, setPosition] = useState({ x: 0, y: 0 });
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches) {
+      return;
+    }
     if (!ref.current) return;
     const { clientX, clientY } = e;
     const { height, width, left, top } = ref.current.getBoundingClientRect();
@@ -19,14 +22,20 @@ export const Magnetic: React.FC<MagneticProps> = ({ children, strength = 0.35 })
     setPosition({ x: middleX * strength, y: middleY * strength });
   };
 
-  const handleMouseLeave = () => {
+  const resetPosition = () => {
     setPosition({ x: 0, y: 0 });
   };
 
   const { x, y } = position;
 
   return (
-    <div ref={ref} onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave} className="inline-block">
+    <div
+      ref={ref}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={resetPosition}
+      onTouchStart={resetPosition}
+      className="inline-block"
+    >
       <motion.div
         animate={{ x, y }}
         transition={{ type: "spring", stiffness: 150, damping: 15, mass: 0.1 }}
